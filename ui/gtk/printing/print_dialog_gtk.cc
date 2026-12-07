@@ -322,9 +322,16 @@ void PrintDialogGtk::UpdateSettings(
   }
 
 #if BUILDFLAG(USE_CUPS)
+  static constexpr char kSettingNamePrefix[] = "cups-";
+  const bool has_color_model =
+      settings->color() != printing::mojom::ColorModel::kUnknownColorModel;
+  if (!has_color_model) {
+    // Clear the inherited override so CUPS can use the queue's default.
+    gtk_print_settings_set(gtk_settings_, "cups-ColorModel", nullptr);
+  }
+
   // Set advanced settings first so they can be overridden by user applied
   // settings.
-  static constexpr char kSettingNamePrefix[] = "cups-";
   for (const auto& pair : settings->advanced_settings()) {
     if (!pair.second.is_string()) {
       continue;
@@ -334,13 +341,15 @@ void PrintDialogGtk::UpdateSettings(
                            pair.second.GetString().c_str());
   }
 
-  std::string color_value;
-  std::string color_setting_name;
-  printing::GetColorModelForModel(settings->color(), &color_setting_name,
-                                  &color_value);
-  color_setting_name.insert(0, kSettingNamePrefix);
-  gtk_print_settings_set(gtk_settings_, color_setting_name.c_str(),
-                         color_value.c_str());
+  if (has_color_model) {
+    std::string color_value;
+    std::string color_setting_name;
+    printing::GetColorModelForModel(settings->color(), &color_setting_name,
+                                    &color_value);
+    color_setting_name.insert(0, kSettingNamePrefix);
+    gtk_print_settings_set(gtk_settings_, color_setting_name.c_str(),
+                           color_value.c_str());
+  }
 
   if (settings->duplex_mode() !=
       printing::mojom::DuplexMode::kUnknownDuplexMode) {
